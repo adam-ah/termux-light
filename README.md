@@ -12,7 +12,7 @@ A fork of [Termux](https://github.com/termux/termux-app) with a built-in light t
 - **Matching bars.** The status bar, navigation bar, extra keys and text input follow the terminal colors.
 - **Termux:Styling still works.** Its color schemes and fonts override all of the above.
 
-Download the APK from [Releases](https://github.com/adam-ah/termux-light/releases). Most phones need the `apt-android-7` `arm64-v8a` APK. These builds are signed with the Termux GitHub test key, so a Termux installed from F-Droid or Google Play must be uninstalled first, which deletes its data. Plugins such as Termux:Styling must be the GitHub builds too.
+Download the APK from [Releases](https://github.com/adam-ah/termux-light/releases). Most phones need the `arm64-v8a` APK. Android 7 or newer is required. These builds are signed with the Termux GitHub test key, so a Termux installed from F-Droid or Google Play must be uninstalled first, which deletes its data. Plugins such as Termux:Styling must be the GitHub builds too.
 
 The rest of this README is the original Termux one.
 
