@@ -93,4 +93,57 @@ public final class TerminalColors {
             ));
     }
 
+    private static final double[] SRGB_TO_LINEAR = new double[256];
+    static {
+        for (int i = 0; i < 256; i++) {
+            double c = i / 255.0;
+            SRGB_TO_LINEAR[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        }
+    }
+
+    public static double getRelativeLuminance(int color) {
+        return 0.2126 * SRGB_TO_LINEAR[(color >> 16) & 0xFF]
+            + 0.7152 * SRGB_TO_LINEAR[(color >> 8) & 0xFF]
+            + 0.0722 * SRGB_TO_LINEAR[color & 0xFF];
+    }
+
+    public static double getContrastRatio(int color1, int color2) {
+        double luminance1 = getRelativeLuminance(color1);
+        double luminance2 = getRelativeLuminance(color2);
+        return (Math.max(luminance1, luminance2) + 0.05) / (Math.min(luminance1, luminance2) + 0.05);
+    }
+
+    public static int mixColors(int from, int to, double fraction) {
+        int red = (int) Math.round(((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * fraction);
+        int green = (int) Math.round(((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * fraction);
+        int blue = (int) Math.round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * fraction);
+        return 0xFF000000 | (red << 16) | (green << 8) | blue;
+    }
+
+    /** Moves the foreground towards black or white as little as needed, crossing the background only if its own side can't reach the ratio. */
+    public static int ensureMinimumContrast(int foreground, int background, double minimumContrastRatio) {
+        if (getContrastRatio(foreground, background) >= minimumContrastRatio) return foreground;
+
+        double backgroundLuminance = getRelativeLuminance(background);
+        boolean foregroundIsDarker = getRelativeLuminance(foreground) <= backgroundLuminance;
+        boolean darkSideReachable = getContrastRatio(0xFF000000, background) >= minimumContrastRatio;
+        boolean lightSideReachable = getContrastRatio(0xFFFFFFFF, background) >= minimumContrastRatio;
+
+        boolean ownSideReachable = foregroundIsDarker ? darkSideReachable : lightSideReachable;
+        boolean useDarkSide = ownSideReachable == foregroundIsDarker;
+        if (!(useDarkSide ? darkSideReachable : lightSideReachable))
+            return getContrastRatio(0xFF000000, background) >= getContrastRatio(0xFFFFFFFF, background) ? 0xFF000000 : 0xFFFFFFFF;
+
+        int extreme = useDarkSide ? 0xFF000000 : 0xFFFFFFFF;
+        double low = 0, high = 1;
+        for (int i = 0; i < 12; i++) {
+            double mid = (low + high) / 2;
+            int mixed = mixColors(foreground, extreme, mid);
+            boolean onTargetSide = useDarkSide == (getRelativeLuminance(mixed) <= backgroundLuminance);
+            if (onTargetSide && getContrastRatio(mixed, background) >= minimumContrastRatio) high = mid;
+            else low = mid;
+        }
+        return mixColors(foreground, extreme, high);
+    }
+
 }

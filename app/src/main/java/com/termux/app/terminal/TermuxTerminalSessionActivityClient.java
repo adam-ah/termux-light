@@ -26,6 +26,7 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
+import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalSession;
@@ -33,8 +34,7 @@ import com.termux.terminal.TerminalSessionClient;
 import com.termux.terminal.TextStyle;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Properties;
 
 /** The {@link TerminalSessionClient} implementation that may require an {@link Activity} for its interface methods. */
@@ -47,6 +47,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private SoundPool mBellSoundPool;
 
     private int mBellSoundId;
+
+    private String mAppliedTerminalTheme;
+
+    private static int[] sSessionsColorScheme;
 
     private static final String LOG_TAG = "TermuxTerminalSessionActivityClient";
 
@@ -66,6 +70,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when mActivity.onStart() is called
      */
     public void onStart() {
+        if (!mActivity.getPreferences().getTerminalTheme().equals(mAppliedTerminalTheme))
+            checkForFontAndColors();
+
         // The service has connected, but data may have changed since we were last in the foreground.
         // Get the session stored in shared preferences stored by {@link #onStop} if its valid,
         // otherwise get the last session currently running.
@@ -493,35 +500,58 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void checkForFontAndColors() {
         try {
-            File colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE;
             File fontFile = TermuxConstants.TERMUX_FONT_FILE;
 
-            final Properties props = new Properties();
-            if (colorsFile.isFile()) {
-                try (InputStream in = new FileInputStream(colorsFile)) {
-                    props.load(in);
-                }
-            }
+            final Properties props = TermuxThemeUtils.getTerminalColorProperties();
 
-            TerminalColors.COLOR_SCHEME.updateWith(props);
-            TerminalSession session = mActivity.getCurrentSession();
-            if (session != null && session.getEmulator() != null) {
-                session.getEmulator().mColors.reset();
-            }
+            mAppliedTerminalTheme = mActivity.getPreferences().getTerminalTheme();
+            boolean useLightTheme = props.isEmpty() && TermuxThemeUtils.shouldUseLightTerminalTheme(mActivity, mAppliedTerminalTheme);
+            TerminalColors.COLOR_SCHEME.updateWith(useLightTheme ? TermuxThemeUtils.getLightTerminalThemeColors() : props);
+            if (props.isEmpty())
+                TerminalColors.COLOR_SCHEME.setMinimumContrastRatio(TermuxThemeUtils.MINIMUM_TEXT_CONTRAST_RATIO);
+            resetAllSessionColors();
             updateBackgroundColor();
 
-            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
+            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : TermuxThemeUtils.getDefaultTerminalTypeface(mActivity);
             mActivity.getTerminalView().setTypeface(newTypeface);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }
     }
 
+    /** Sessions outlive the activity, so a scheme change while recreating it (day/night switch) must still reach them. */
+    public void onServiceConnected() {
+        if (!Arrays.equals(sSessionsColorScheme, TerminalColors.COLOR_SCHEME.mDefaultColors))
+            resetAllSessionColors();
+    }
+
+    private void resetAllSessionColors() {
+        TermuxService service = mActivity.getTermuxService();
+        if (service == null) {
+            TerminalSession session = mActivity.getCurrentSession();
+            if (session != null && session.getEmulator() != null)
+                session.getEmulator().mColors.reset();
+            return;
+        }
+        for (int i = 0; i < service.getTermuxSessionsSize(); i++) {
+            TermuxSession termuxSession = service.getTermuxSession(i);
+            if (termuxSession == null) continue;
+            TerminalSession session = termuxSession.getTerminalSession();
+            if (session.getEmulator() != null)
+                session.getEmulator().mColors.reset();
+        }
+        sSessionsColorScheme = TerminalColors.COLOR_SCHEME.mDefaultColors.clone();
+    }
+
     public void updateBackgroundColor() {
         if (!mActivity.isVisible()) return;
         TerminalSession session = mActivity.getCurrentSession();
         if (session != null && session.getEmulator() != null) {
-            mActivity.getWindow().getDecorView().setBackgroundColor(session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
+            int[] colors = session.getEmulator().mColors.mCurrentColors;
+            int backgroundColor = colors[TextStyle.COLOR_INDEX_BACKGROUND];
+            mActivity.getWindow().getDecorView().setBackgroundColor(backgroundColor);
+            mActivity.setSystemBarsColors(backgroundColor);
+            mActivity.setTerminalToolbarColors(colors[TextStyle.COLOR_INDEX_FOREGROUND], backgroundColor);
         }
     }
 

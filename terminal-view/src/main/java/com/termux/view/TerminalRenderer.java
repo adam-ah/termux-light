@@ -10,6 +10,7 @@ import android.graphics.Typeface;
 import android.os.Build;
 
 import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalRow;
 import com.termux.terminal.TextStyle;
@@ -36,6 +37,8 @@ public final class TerminalRenderer {
     final int mFontLineSpacingAndAscent;
 
     private final float[] asciiMeasures = new float[127];
+
+    private double mMinimumContrastRatio = 1;
 
     public TerminalRenderer(int textSize, Typeface typeface) {
         mTextSize = textSize;
@@ -69,6 +72,7 @@ public final class TerminalRenderer {
         final TerminalBuffer screen = mEmulator.getScreen();
         final int[] palette = mEmulator.mColors.mCurrentColors;
         final int cursorShape = mEmulator.getCursorStyle();
+        mMinimumContrastRatio = TerminalColors.COLOR_SCHEME.getMinimumContrastRatio();
 
         if (reverseVideo)
             canvas.drawColor(palette[TextStyle.COLOR_INDEX_FOREGROUND], PorterDuff.Mode.SRC);
@@ -94,6 +98,7 @@ public final class TerminalRenderer {
             int lastRunStartColumn = -1;
             int lastRunStartIndex = 0;
             boolean lastRunFontWidthMismatch = false;
+            boolean lastRunKeepsExactColor = false;
             int currentCharIndex = 0;
             float measuredWidthForRun = 0.f;
 
@@ -133,8 +138,10 @@ public final class TerminalRenderer {
                 final float measuredCodePointWidth = (codePoint < asciiMeasures.length) ? asciiMeasures[codePoint] : mTextPaint.measureText(line,
                     currentCharIndex, charsForCodePoint);
                 final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
+                final boolean keepsExactColor = isBlendingGraphicsCodePoint(codePoint);
 
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch) {
+                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch
+                    || keepsExactColor != lastRunKeepsExactColor) {
                     if (column == 0 || column == lastRunStartColumn) {
                         // Skip first column as there is nothing to draw, just record the current style.
                     } else {
@@ -147,7 +154,8 @@ public final class TerminalRenderer {
                         }
                         drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
                             lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
-                            cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
+                            cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection,
+                            lastRunKeepsExactColor);
                     }
                     measuredWidthForRun = 0.f;
                     lastRunStyle = style;
@@ -156,6 +164,7 @@ public final class TerminalRenderer {
                     lastRunStartColumn = column;
                     lastRunStartIndex = currentCharIndex;
                     lastRunFontWidthMismatch = fontWidthMismatch;
+                    lastRunKeepsExactColor = keepsExactColor;
                 }
                 measuredWidthForRun += measuredCodePointWidth;
                 column += codePointWcWidth;
@@ -175,13 +184,21 @@ public final class TerminalRenderer {
                 invertCursorTextColor = true;
             }
             drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
-                measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
+                measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection,
+                lastRunKeepsExactColor);
         }
+    }
+
+    /** Powerline separators, block elements and legacy computing sextants are drawn to blend with neighbouring cells, so changing their color breaks prompts and images. */
+    private static boolean isBlendingGraphicsCodePoint(int codePoint) {
+        return (codePoint >= 0x2580 && codePoint <= 0x259F)
+            || (codePoint >= 0xE0B0 && codePoint <= 0xE0D7)
+            || (codePoint >= 0x1FB00 && codePoint <= 0x1FBFF);
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,
                              int startCharIndex, int runWidthChars, float mes, int cursor, int cursorStyle,
-                             long textStyle, boolean reverseVideo) {
+                             long textStyle, boolean reverseVideo, boolean keepExactColor) {
         int foreColor = TextStyle.decodeForeColor(textStyle);
         final int effect = TextStyle.decodeEffect(textStyle);
         int backColor = TextStyle.decodeBackColor(textStyle);
@@ -238,15 +255,18 @@ public final class TerminalRenderer {
 
         if ((effect & TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE) == 0) {
             if (dim) {
-                int red = (0xFF & (foreColor >> 16));
-                int green = (0xFF & (foreColor >> 8));
-                int blue = (0xFF & foreColor);
                 // Dim color handling used by libvte which in turn took it from xterm
                 // (https://bug735245.bugzilla-attachments.gnome.org/attachment.cgi?id=284267):
-                red = red * 2 / 3;
-                green = green * 2 / 3;
-                blue = blue * 2 / 3;
+                // Mixed towards the background rather than black so dim text also fades on light backgrounds.
+                int red = (2 * (0xFF & (foreColor >> 16)) + (0xFF & (backColor >> 16))) / 3;
+                int green = (2 * (0xFF & (foreColor >> 8)) + (0xFF & (backColor >> 8))) / 3;
+                int blue = (2 * (0xFF & foreColor) + (0xFF & backColor)) / 3;
                 foreColor = 0xFF000000 + (red << 16) + (green << 8) + blue;
+            }
+
+            if (mMinimumContrastRatio > 1 && !keepExactColor) {
+                int visibleBackColor = (cursor != 0 && cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) ? cursor : backColor;
+                foreColor = TerminalColors.ensureMinimumContrast(foreColor, visibleBackColor, mMinimumContrastRatio);
             }
 
             mTextPaint.setFakeBoldText(bold);

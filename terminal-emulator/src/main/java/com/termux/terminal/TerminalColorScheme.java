@@ -61,12 +61,23 @@ public final class TerminalColorScheme {
 
     public final int[] mDefaultColors = new int[TextStyle.NUM_INDEXED_COLORS];
 
+    private double mMinimumContrastRatio = 1;
+
     public TerminalColorScheme() {
         reset();
     }
 
     private void reset() {
         System.arraycopy(DEFAULT_COLORSCHEME, 0, mDefaultColors, 0, TextStyle.NUM_INDEXED_COLORS);
+        mMinimumContrastRatio = 1;
+    }
+
+    public double getMinimumContrastRatio() {
+        return mMinimumContrastRatio;
+    }
+
+    public void setMinimumContrastRatio(double minimumContrastRatio) {
+        mMinimumContrastRatio = Math.max(1, minimumContrastRatio);
     }
 
     public void updateWith(Properties props) {

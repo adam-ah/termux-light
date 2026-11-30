@@ -196,6 +196,18 @@
             <!-- View Category -->
             <string name="termux_terminal_view_view_header">View</string>
 
+                <!-- Terminal View Theme -->
+                <string name="termux_terminal_view_terminal_theme_title">Theme</string>
+                <string name="termux_terminal_view_terminal_theme_auto">Auto (follow day/night mode)</string>
+                <string name="termux_terminal_view_terminal_theme_dark">Dark</string>
+                <string name="termux_terminal_view_terminal_theme_light">Light</string>
+                <string-array name="termux_terminal_view_terminal_theme_entries">
+                    <item>@string/termux_terminal_view_terminal_theme_auto</item>
+                    <item>@string/termux_terminal_view_terminal_theme_dark</item>
+                    <item>@string/termux_terminal_view_terminal_theme_light</item>
+                </string-array>
+                <string name="termux_terminal_view_terminal_theme_overridden">%1$s\nNot used while %2$s exists, like when set by Termux:Styling.</string>
+
                 <!-- Terminal View Margin Adjustment -->
                 <string name="termux_terminal_view_terminal_margin_adjustment_title">Terminal Margin Adjustment</string>
                 <string name="termux_terminal_view_terminal_margin_adjustment_off">Terminal margin adjustment will be disabled.</string>

@@ -20,3 +20,9 @@ The `GPLv3 only` license applies to all files unless specifically specified by a
 
 - [`src/main/java/com/termux/shared/shell/StreamGobbler.java`](src/main/java/com/termux/shared/shell/StreamGobbler.java) uses code from [libsuperuser ](https://github.com/Chainfire/libsuperuser).
 ##
+
+
+#### [SIL Open Font License 1.1](https://openfontlicense.org)
+
+- [`src/main/res/font/jetbrains_mono_nl_regular.ttf`](src/main/res/font/jetbrains_mono_nl_regular.ttf) is the [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) `v2.304` font. Its license is at [`src/main/assets/licenses/JetBrainsMono-OFL.txt`](src/main/assets/licenses/JetBrainsMono-OFL.txt).
+##

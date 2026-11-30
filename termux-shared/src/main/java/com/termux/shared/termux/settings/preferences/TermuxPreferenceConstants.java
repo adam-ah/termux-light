@@ -1,7 +1,7 @@
 package com.termux.shared.termux.settings.preferences;
 
 /*
- * Version: v0.16.0
+ * Version: v0.17.0
  *
  * Changelog
  *
@@ -69,6 +69,11 @@ package com.termux.shared.termux.settings.preferences;
  * - 0.16.0 (2022-06-11)
  *      - Added following to `TERMUX_APP`:
  *          `KEY_APP_SHELL_NUMBER_SINCE_BOOT` and `KEY_TERMINAL_SESSION_NUMBER_SINCE_BOOT`.
+ *
+ * - 0.17.0 (2026-11-30)
+ *      - Added following to `TERMUX_APP`:
+ *          `KEY_TERMINAL_THEME`, `VALUE_TERMINAL_THEME_AUTO`, `VALUE_TERMINAL_THEME_DARK`,
+ *          `VALUE_TERMINAL_THEME_LIGHT` and `DEFAULT_VALUE_TERMINAL_THEME`.
  */
 
 import com.termux.shared.shell.command.ExecutionCommand;
@@ -94,6 +99,14 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_TERMINAL_MARGIN_ADJUSTMENT =  "terminal_margin_adjustment";
         public static final boolean DEFAULT_TERMINAL_MARGIN_ADJUSTMENT = true;
+
+
+        /** Defines the key for the built-in terminal theme, ignored while colors.properties exists. */
+        public static final String KEY_TERMINAL_THEME = "terminal_theme";
+        public static final String VALUE_TERMINAL_THEME_AUTO = "auto";
+        public static final String VALUE_TERMINAL_THEME_DARK = "dark";
+        public static final String VALUE_TERMINAL_THEME_LIGHT = "light";
+        public static final String DEFAULT_VALUE_TERMINAL_THEME = VALUE_TERMINAL_THEME_AUTO;
 
 
         /**

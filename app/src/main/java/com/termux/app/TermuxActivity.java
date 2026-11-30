@@ -9,7 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.ContextMenu;
@@ -19,6 +21,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -53,6 +56,8 @@ import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.shared.theme.NightMode;
+import com.termux.shared.theme.ThemeUtils;
+import com.termux.terminal.TerminalColors;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
@@ -62,6 +67,8 @@ import com.termux.view.TerminalViewClient;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
@@ -174,6 +181,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mNavBarHeight;
 
     private float mTerminalToolbarDefaultHeight;
+
+    private int mTerminalForegroundColor;
+    private int mTerminalBackgroundColor;
 
 
     private static final int CONTEXT_MENU_SELECT_URL_ID = 0;
@@ -388,6 +398,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logDebug(LOG_TAG, "onServiceConnected");
 
         mTermuxService = ((TermuxService.LocalBinder) service).service;
+
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onServiceConnected();
 
         setTermuxSessionsListView();
 
@@ -840,6 +853,66 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public ViewPager getTerminalToolbarViewPager() {
         return (ViewPager) findViewById(R.id.terminal_toolbar_view_pager);
+    }
+
+    public void setTerminalToolbarColors(int foregroundColor, int backgroundColor) {
+        mTerminalForegroundColor = foregroundColor;
+        mTerminalBackgroundColor = backgroundColor;
+
+        ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager != null) terminalToolbarViewPager.setBackgroundColor(backgroundColor);
+
+        setTerminalToolbarTextInputColors(findViewById(R.id.terminal_toolbar_text_input));
+
+        if (mExtraKeysView != null && setExtraKeysViewColors(mExtraKeysView))
+            mExtraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
+    }
+
+    /** Returns true if the colors changed, since the view then needs a reload to show them. */
+    public boolean setExtraKeysViewColors(@NonNull ExtraKeysView extraKeysView) {
+        if (mTerminalForegroundColor == 0 && mTerminalBackgroundColor == 0) return false;
+
+        int activeTextColor = TerminalColors.ensureMinimumContrast(
+            ThemeUtils.getSystemAttrColor(this, ExtraKeysView.ATTR_BUTTON_ACTIVE_TEXT_COLOR, ExtraKeysView.DEFAULT_BUTTON_ACTIVE_TEXT_COLOR),
+            mTerminalBackgroundColor, TermuxThemeUtils.MINIMUM_TEXT_CONTRAST_RATIO);
+        if (extraKeysView.getButtonTextColor() == mTerminalForegroundColor &&
+            extraKeysView.getButtonBackgroundColor() == mTerminalBackgroundColor &&
+            extraKeysView.getButtonActiveTextColor() == activeTextColor)
+            return false;
+
+        extraKeysView.setButtonColors(mTerminalForegroundColor, activeTextColor, mTerminalBackgroundColor,
+            extraKeysView.getButtonActiveBackgroundColor());
+        return true;
+    }
+
+    /** A bar stays translucent where Android can't draw dark icons on it, so its icons remain visible on a light background. */
+    public void setSystemBarsColors(int backgroundColor) {
+        Window window = getWindow();
+        boolean useDarkIcons = TerminalColors.getContrastRatio(Color.BLACK, backgroundColor) > TerminalColors.getContrastRatio(Color.WHITE, backgroundColor);
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(window, window.getDecorView());
+
+        if (!useDarkIcons || Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+            window.setStatusBarColor(Color.TRANSPARENT);
+            insetsController.setAppearanceLightStatusBars(useDarkIcons);
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        }
+
+        if (!useDarkIcons || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+            insetsController.setAppearanceLightNavigationBars(useDarkIcons);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.setNavigationBarContrastEnforced(false);
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        }
+    }
+
+    public void setTerminalToolbarTextInputColors(@Nullable EditText textInputView) {
+        if (textInputView == null || (mTerminalForegroundColor == 0 && mTerminalBackgroundColor == 0)) return;
+        textInputView.setTextColor(mTerminalForegroundColor);
     }
 
     public float getTerminalToolbarDefaultHeight() {

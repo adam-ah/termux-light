@@ -4,12 +4,17 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.annotation.Keep;
+import androidx.annotation.Nullable;
+import androidx.preference.ListPreference;
 import androidx.preference.PreferenceDataStore;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 
 import com.termux.R;
+import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+import com.termux.shared.termux.theme.TermuxThemeUtils;
 
 @Keep
 public class TerminalViewPreferencesFragment extends PreferenceFragmentCompat {
@@ -23,6 +28,18 @@ public class TerminalViewPreferencesFragment extends PreferenceFragmentCompat {
         preferenceManager.setPreferenceDataStore(TerminalViewPreferencesDataStore.getInstance(context));
 
         setPreferencesFromResource(R.xml.termux_terminal_view_preferences, rootKey);
+
+        ListPreference terminalThemePreference = findPreference(TERMUX_APP.KEY_TERMINAL_THEME);
+        if (terminalThemePreference != null) {
+            terminalThemePreference.setEntryValues(new CharSequence[]{TERMUX_APP.VALUE_TERMINAL_THEME_AUTO,
+                TERMUX_APP.VALUE_TERMINAL_THEME_DARK, TERMUX_APP.VALUE_TERMINAL_THEME_LIGHT});
+            terminalThemePreference.setSummaryProvider(preference -> {
+                CharSequence entry = ((ListPreference) preference).getEntry();
+                if (!TermuxThemeUtils.hasCustomTerminalColors()) return entry;
+                return getString(R.string.termux_terminal_view_terminal_theme_overridden, entry,
+                    TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE_PATH);
+            });
+        }
     }
 
 }
@@ -72,6 +89,22 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
             default:
                 return false;
         }
+    }
+
+    @Override
+    public void putString(String key, @Nullable String value) {
+        if (mPreferences == null) return;
+        if (TERMUX_APP.KEY_TERMINAL_THEME.equals(key))
+            mPreferences.setTerminalTheme(value);
+    }
+
+    @Nullable
+    @Override
+    public String getString(String key, @Nullable String defValue) {
+        if (mPreferences == null) return defValue;
+        if (TERMUX_APP.KEY_TERMINAL_THEME.equals(key))
+            return mPreferences.getTerminalTheme();
+        return defValue;
     }
 
 }
