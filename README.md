@@ -1,3 +1,23 @@
+# Termux Light
+
+A fork of [Termux](https://github.com/termux/termux-app) with a built-in light theme and readable colors.
+
+| Original Termux | Termux Light, dark | Termux Light, light |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/original-dark.png" width="270"> | <img src="docs/screenshots/dark.png" width="270"> | <img src="docs/screenshots/light.png" width="270"> |
+
+- **Light theme.** Settings → Termux → Terminal View → Theme: Auto (follows your phone's day/night mode), Dark or Light.
+- **Readable text.** Text that an app draws too close to the background color is adjusted until it is readable, in both themes. Powerline prompts and block-character images keep their exact colors.
+- **Better font.** JetBrains Mono replaces Android's default monospace font.
+- **Matching bars.** The status bar, navigation bar, extra keys and text input follow the terminal colors.
+- **Termux:Styling still works.** Its color schemes and fonts override all of the above.
+
+Download the APK from [Releases](https://github.com/adam-ah/termux-light/releases). Most phones need the `apt-android-7` `arm64-v8a` APK. These builds are signed with the Termux GitHub test key, so a Termux installed from F-Droid or Google Play must be uninstalled first, which deletes its data. Plugins such as Termux:Styling must be the GitHub builds too.
+
+The rest of this README is the original Termux one.
+
+***
+
 # Termux application
 
 [![Build status](https://github.com/termux/termux-app/workflows/Build/badge.svg)](https://github.com/termux/termux-app/actions)
