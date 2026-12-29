@@ -22,7 +22,11 @@ import org.json.JSONException;
 
 public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
+    // 14 keys at the 48dp minimum touch target
+    private static final int SINGLE_ROW_MIN_SCREEN_WIDTH_DP = 14 * 48;
+
     private ExtraKeysInfo mExtraKeysInfo;
+    private boolean mIsSingleRow;
 
     final TermuxActivity mActivity;
     final TermuxTerminalViewClient mTermuxTerminalViewClient;
@@ -48,12 +52,13 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
      */
     private void setExtraKeys() {
         mExtraKeysInfo = null;
+        mIsSingleRow = shouldUseSingleRow();
 
         try {
             // The mMap stores the extra key and style string values while loading properties
             // Check {@link #getExtraKeysInternalPropertyValueFromValue(String)} and
             // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
-            String extrakeys = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
+            String extrakeys = mIsSingleRow ? TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_SINGLE_ROW : getExtraKeysProperty();
             String extraKeysStyle = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true);
 
             ExtraKeysConstants.ExtraKeyDisplayMap extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle);
@@ -75,6 +80,21 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
                 mExtraKeysInfo = null;
             }
         }
+    }
+
+    private String getExtraKeysProperty() {
+        return (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
+    }
+
+    private boolean shouldUseSingleRow() {
+        return TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS.equals(getExtraKeysProperty()) &&
+            mActivity.getResources().getConfiguration().screenWidthDp >= SINGLE_ROW_MIN_SCREEN_WIDTH_DP;
+    }
+
+    public boolean updateRowsForScreenWidth() {
+        if (mIsSingleRow == shouldUseSingleRow()) return false;
+        setExtraKeys();
+        return true;
     }
 
     public ExtraKeysInfo getExtraKeysInfo() {
