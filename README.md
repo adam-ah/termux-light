@@ -1,12 +1,23 @@
 # Termux Light
 
-A fork of [Termux](https://github.com/termux/termux-app) with a built-in light theme and readable colors.
+A fork of [Termux](https://github.com/termux/termux-app) with two main upgrades: a built-in light theme with readable colors, and a compact one-row key bar on wide screens.
+
+## Light theme
 
 | Original Termux | Termux Light, dark | Termux Light, light |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/original-dark.png" width="270"> | <img src="docs/screenshots/dark.png" width="270"> | <img src="docs/screenshots/light.png" width="270"> |
 
+## Compact keys on wide screens
+
+| Original Termux, landscape | Termux Light, landscape |
+|:---:|:---:|
+| <img src="docs/screenshots/original-landscape.png" width="410"> | <img src="docs/screenshots/light-landscape.png" width="410"> |
+
+## Features
+
 - **Light theme.** Settings → Termux → Terminal View → Theme: Auto (follows your phone's day/night mode), Dark or Light.
+- **Compact keys.** The extra keys take one row instead of two on screens at least 672dp wide: most tablets, and many phones in landscape. Narrower screens keep two rows, and a custom `extra-keys` layout is not affected.
 - **Readable text.** Text that an app draws too close to the background color is adjusted until it is readable, in both themes. Powerline prompts and block-character images keep their exact colors.
 - **Better font.** JetBrains Mono replaces Android's default monospace font.
 - **Matching bars.** The status bar, navigation bar, extra keys and text input follow the terminal colors.
